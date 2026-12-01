@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel P-85</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+/* Só o que fica em volta do painel (carga, botão e janelas). Cores, fonte, botões e cartões
+   vêm do assets/style.css do próprio painel; o tema acompanha o escolhido dentro dele. */
+#raiz { --bg: var(--page); --line: var(--borda); --text: var(--ink); --muted: var(--ink-2); --accent: var(--azul);
+  --ok: var(--verde); --ok-bg: var(--verde-bg); --warn: var(--amarelo); --warn-bg: var(--amarelo-bg);
+  --bad: var(--vermelho); --bad-bg: var(--vermelho-bg); font-family: var(--fonte); color: var(--ink); font-size: 14px; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+#raiz input { font: inherit; color: var(--ink); border: 1px solid var(--borda); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; min-width: 0; width: 100%; }
+#raiz input:focus-visible, #raiz .btn:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
+#raiz .btn:disabled { opacity: .5; cursor: default; }
+.muted { color: var(--ink-2); } .small { font-size: 12.5px; }
+#app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--page); }
+.center { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: var(--page); }
+.center[hidden] { display: none; }
+.card.caixa { width: 100%; padding: 22px 24px; border-color: var(--borda); }
+.caixa h2 { margin: 0 0 6px; font-size: 17px; font-weight: 650; color: var(--marinho); }
+.marcas { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.marcas img { height: 28px; width: auto; object-fit: contain; }
+.tema-escuro .marcas img { filter: brightness(0) invert(1); opacity: .78; }
+#carga .caixa { max-width: 480px; }
+.passos { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.passos li { display: flex; gap: 8px; align-items: baseline; color: var(--ink-3); }
+.passos li::before { content: "✓"; color: var(--verde); width: 14px; flex: none; }
+.passos li.atual { color: var(--ink); font-weight: 600; }
+.passos li.atual::before { content: "•"; color: var(--azul); animation: pulsar 1s infinite alternate; }
+@keyframes pulsar { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .passos li.atual::before { animation: none; } }
+.field { display: grid; gap: 4px; margin-top: 12px; } .field label { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; } .row .sp { flex: 1; }
+.banner { border-radius: 8px; padding: 9px 12px; margin-top: 12px; font-size: 13px; overflow-wrap: anywhere; }
+.banner.ok { background: var(--verde-bg); color: var(--verde); } .banner.warn { background: var(--amarelo-bg); color: var(--amarelo); } .banner.bad { background: var(--vermelho-bg); color: var(--vermelho); }
+pre.detalhe { margin: 8px 0 0; font-size: 11.5px; white-space: pre-wrap; max-height: 200px; overflow: auto; }
+#fab { position: fixed; right: 16px; bottom: 16px; z-index: 5; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+#gate { position: fixed; inset: 0; background: rgba(5, 9, 16, .6); display: none; place-items: center; padding: 16px; z-index: 30; }
+#gate.on { display: grid; }
+.modal-bg { position: fixed; inset: 0; background: rgba(5, 9, 16, .6); display: none; place-items: center; padding: 16px; z-index: 20; }
+.modal-bg.on { display: grid; }
+.modal { max-width: 680px; max-height: calc(100vh - 32px); overflow: auto; }
+.drop { display: block; margin-top: 14px; border: 2px dashed var(--borda); border-radius: 10px; padding: 22px 14px; text-align: center; cursor: pointer; background: var(--surface-2); color: var(--ink-2); }
+.drop.hover { border-color: var(--azul); color: var(--ink); }
+.files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.files li { display: flex; gap: 8px; align-items: center; background: var(--surface-2); border-radius: 8px; padding: 7px 10px; font-size: 13px; overflow-wrap: anywhere; }
+.tag { font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+.tag.ok { color: var(--verde); } .tag.bad { color: var(--vermelho); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 14px; }
+.kpi-mini { background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 9px; padding: 10px 12px; }
+.kpi-mini > span:first-child { font-size: 11px; letter-spacing: .4px; text-transform: uppercase; color: var(--ink-3); font-weight: 650; }
+.kpi-mini b { display: block; font-size: 19px; color: var(--ink); font-variant-numeric: tabular-nums; }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
+details ul { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div id="raiz" class="tema-escuro">
+<div class="center" id="carga">
+  <div class="card caixa">
+    <div class="marcas"><img src="assets/logo_step.png" alt="STEP"><img src="assets/logo_seatrium.png" alt="Seatrium"></div>
+    <h2>Painel BrasFELS P-85</h2>
+    <form id="entrada" hidden autocomplete="on">
+      <p class="muted small" style="margin:0">Acesso restrito. Entre com o usuário e a senha do projeto.</p>
+      <div class="field"><label for="eUser">Usuário</label><input id="eUser" autocomplete="username" required></div>
+      <div class="field"><label for="ePass">Senha</label><input id="ePass" type="password" autocomplete="current-password" required></div>
+      <div id="eMsg"></div>
+      <div class="row"><span class="sp"></span><button class="btn primario" type="submit" id="eGo">Entrar</button></div>
+    </form>
+    <div id="preparo" hidden>
+      <p class="muted small" style="margin:0">Preparando o painel no seu navegador. Na primeira vez leva alguns minutos; depois fica mais rápido.</p>
+      <ul class="passos" id="passos"></ul>
+      <div id="cargaErro"></div>
+    </div>
+  </div>
+</div>
+<iframe id="app" title="Painel P-85" hidden></iframe>
+<button class="btn primario" id="fab" hidden>Atualizar bases</button>
+<div class="modal-bg" id="mBg"><div class="card caixa modal" id="mBox" role="dialog" aria-modal="true" aria-labelledby="mTit"></div></div>
+<div id="gate" role="dialog" aria-modal="true"></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nBR = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const dataBR = d => d.split('-').reverse().join('/');
+const store = {
+  get(s, k) { try { return s.getItem(k); } catch (e) { return null; } },
+  set(s, k, v) { try { s.setItem(k, v); } catch (e) {} },
+  del(s, k) { try { s.removeItem(k); } catch (e) {} },
+};
+
+/* ======================== Onde estamos ======================== */
+const BASE = location.pathname.replace(/index\.html$/, '');
+const APP = BASE + 'app/';
+const DASH_VERSAO = '4.4.1';                 // a mesma do painel local
+// Repositório PRIVADO com o código do painel, as bases e os relatórios. Este site (público) só
+// tem a tela; o token para ler o privado vem criptografado no acesso.json e só abre com o login.
+const PADRAO = { owner: 'thalesv97', repo: 'painel-p85', branch: 'main' };
+const LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // teste local
+const CFG_KEY = 'p85-conexao', VAULT_KEY = 'p85-acesso', SESSION_KEY = 'p85-sessao';
+
+/* ======================== Carga ======================== */
+function progresso(msg) {
+  const ul = $('passos');
+  ul.querySelectorAll('li.atual').forEach(li => li.classList.remove('atual'));
+  if (msg) { const li = document.createElement('li'); li.className = 'atual'; li.textContent = msg; ul.appendChild(li); }
+}
+function falhaCarga(titulo, e) {
+  progresso(null);
+  $('cargaErro').innerHTML = `<div class="banner bad"><b>${esc(titulo)}</b> ${esc(e && e.message || e)}
+    ${e && e.detalhe ? `<pre class="detalhe">${esc(e.detalhe)}</pre>` : ''}</div>
+    <div class="row"><span class="sp"></span><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`;
+}
+
+/* ======================== Python (worker) ======================== */
+const worker = new Worker('worker.js');
+let seq = 0; const pendentes = new Map();
+worker.onmessage = ev => {
+  const m = ev.data;
+  if (m.tipo === 'progresso') return progresso(m.msg);
+  const p = pendentes.get(m.id); if (!p) return;
+  pendentes.delete(m.id);
+  if (m.ok) p.ok(m.valor); else { const e = new Error(m.erro); e.detalhe = m.detalhe; p.erro(e); }
+};
+const rpc = (tipo, dados = {}, transferir = []) => new Promise((ok, erro) => {
+  const id = ++seq; pendentes.set(id, { ok, erro }); worker.postMessage({ id, tipo, ...dados }, transferir);
+});
+// O service worker manda para cá cada pedido do app; o worker responde direto pela porta.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', ev => {
+    const m = ev.data;
+    if (m && m.tipo === 'req') worker.postMessage(m, [ev.ports[0]].concat(m.body ? [m.body] : []));
+  });
+  navigator.serviceWorker.startMessages && navigator.serviceWorker.startMessages();
+}
+
+/* ======================== App no iframe, com a vista no endereço (#/producao) ======================== */
+let resumoAtual = null, resumoAnterior = null;
+const rotaDoHash = () => location.hash.replace(/^#\/*/, '');
+function abrirApp() {
+  const f = $('app');
+  f.src = APP + rotaDoHash();
+  f.hidden = false; $('fab').hidden = false; $('carga').hidden = true;
+}
+setInterval(() => {
+  try {
+    const p = $('app').contentWindow.location.pathname;
+    const raizApp = $('app').contentDocument.getElementById('app-root');
+    if (raizApp) { const claro = raizApp.classList.contains('tema-claro'); $('raiz').className = claro ? 'tema-claro' : 'tema-escuro'; }
+    if (p.startsWith(APP)) { const h = '#/' + p.slice(APP.length); if (h !== location.hash && h !== '#/') history.replaceState(null, '', h); }
+  } catch (e) {}
+}, 700);
+
+async function iniciar() {
+  if (!('serviceWorker' in navigator)) return falhaCarga('Navegador sem suporte.', 'Use o Chrome ou o Edge atualizados.');
+  try {
+    $('entrada').hidden = true; $('preparo').hidden = false;
+    progresso('Preparando o navegador…');
+    await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    resumoAtual = await rpc('iniciar', { cfg: { ...conexao(), prefixo: APP, dash: DASH_VERSAO, origem: LOCAL ? BASE + '__repo/' : null } });
+    resumoAnterior = resumoAtual.data_base;
+    abrirApp();
+  } catch (e) { falhaCarga('O painel não carregou.', e); }
+}
+
+/* ======================== Entrada: só com login ========================
+   O acesso.json guarda o token do repositório privado criptografado (AES-GCM, chave PBKDF2-SHA256
+   de "usuario:senha"). Sem usuário e senha certos não há token, e sem token nada é lido. */
+function entrar() {
+  if (store.get(sessionStorage, SESSION_KEY) && conexao()) return iniciar();
+  $('entrada').hidden = false; $('preparo').hidden = true;
+  $('eUser').focus();
+  $('entrada').onsubmit = async e => {
+    e.preventDefault();
+    const u = $('eUser').value.trim().toLowerCase(), p = $('ePass').value;
+    $('eGo').disabled = true; $('eMsg').innerHTML = '<span class="muted small">Verificando…</span>';
+    const cofre = await Auth.lerCofre();
+    if (!cofre) { $('eGo').disabled = false; $('eMsg').innerHTML = '<div class="banner bad">O acesso ainda não foi configurado neste site.</div>'; return; }
+    const acc = await Auth.unseal(cofre, u, p);
+    if (!acc) { $('eGo').disabled = false; $('ePass').value = ''; $('ePass').focus(); $('eMsg').innerHTML = '<div class="banner bad"><b>Usuário ou senha incorretos.</b></div>'; return; }
+    store.set(sessionStorage, VAULT_KEY, JSON.stringify(acc)); store.set(sessionStorage, SESSION_KEY, u);
+    iniciar();
+  };
+}
+
+/* ======================== GitHub (gravação das bases) ======================== */
+function conexao() {
+  for (const [s, k] of [[sessionStorage, VAULT_KEY], [localStorage, CFG_KEY]]) {
+    try { const c = JSON.parse(store.get(s, k) || 'null'); if (c && c.token) return { ...PADRAO, ...c }; } catch (e) {}
+  }
+  return null;
+}
+const GitHub = c => {
+  const base = `https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}`;
+  async function api(path, opts = {}) {
+    const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (c.token) headers.Authorization = 'Bearer ' + c.token;
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    const r = await fetch(base + path, { cache: 'no-store', ...opts, headers });
+    if (!r.ok) {
+      let m = ''; try { m = (await r.json()).message || ''; } catch (e) {}
+      throw new Error(r.status === 401 ? 'token inválido ou expirado'
+        : r.status === 403 ? `sem permissão (o token precisa de Contents: leitura e gravação no repositório ${c.repo})`
+        : r.status === 404 ? `não encontrado (confira se o token tem acesso a ${c.owner}/${c.repo})`
+        : r.status === 409 || r.status === 422 ? 'o repositório mudou durante a gravação; tente de novo' : (m || 'HTTP ' + r.status));
+    }
+    return r;
+  }
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  return {
+    async arvore() { return (await (await api(`/git/trees/${c.branch}?recursive=1`)).json()).tree.filter(t => t.type === 'blob').map(t => t.path); },
+    async gravar(arquivos, remover, mensagem, aviso) {
+      const ref = await (await api(`/git/ref/heads/${c.branch}`)).json();
+      const pai = await (await api(`/git/commits/${ref.object.sha}`)).json();
+      const itens = [];
+      for (const [i, a] of arquivos.entries()) {
+        aviso && aviso(`Enviando ${i + 1}/${arquivos.length}: ${a.path}`);
+        const blob = await (await api('/git/blobs', { method: 'POST', body: JSON.stringify({ content: b64(a.conteudo), encoding: 'base64' }) })).json();
+        itens.push({ path: a.path, mode: '100644', type: 'blob', sha: blob.sha });
+      }
+      for (const p of remover) itens.push({ path: p, mode: '100644', type: 'blob', sha: null });
+      const arv = await (await api('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: pai.tree.sha, tree: itens }) })).json();
+      const novo = await (await api('/git/commits', { method: 'POST', body: JSON.stringify({ message: mensagem, tree: arv.sha, parents: [pai.sha] }) })).json();
+      await api(`/git/refs/heads/${c.branch}`, { method: 'PATCH', body: JSON.stringify({ sha: novo.sha }) });
+      return novo.sha;
+    },
+  };
+};
+
+/* ======================== Login para publicar (mesmo esquema do site de Devolução) ========================
+   acesso.json, ao lado do index.html, guarda o token criptografado (AES-GCM, chave PBKDF2-SHA256 de
+   "usuario:senha"). Sem ele, a primeira publicação pede o token, que fica salvo só neste computador.
+   Ver o painel não exige login; só gravar bases novas no repositório. */
+const fecharGate = () => { $('gate').classList.remove('on'); $('gate').innerHTML = ''; };
+const Auth = (() => {
+  const ITER = 600000;
+  const b64e = u8 => { let s = ''; u8.forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
+  const b64d = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+  async function chave(segredo, salt, iter) {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(segredo), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(u, p, payload) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chave(u + ':' + p, salt, ITER), new TextEncoder().encode(JSON.stringify(payload))));
+    return { v: 1, kdf: 'PBKDF2-SHA256', iter: ITER, salt: b64e(salt), iv: b64e(iv), data: b64e(ct), createdAt: new Date().toISOString() };
+  }
+  async function unseal(v, u, p) {
+    try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(v.iv) }, await chave(u + ':' + p, b64d(v.salt), v.iter), b64d(v.data)))); }
+    catch (e) { return null; }
+  }
+  function fraca(u, p) {
+    if (!u) return 'Informe o usuário.';
+    if (p.length < 12) return 'A senha precisa ter pelo menos 12 caracteres.';
+    if ([/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(p)).length < 3) return 'Use pelo menos 3 destes: letra minúscula, maiúscula, número, símbolo.';
+    if (/(012|123|234|345|456|567|678|789|abc|qwe|asd)/i.test(p) || /(.)\1\1/.test(p)) return 'Evite sequências (123, abc, qwe) e caracteres repetidos.';
+    if (/brasfels|spool|step|admin|senha|password|painel|p-?85|20\d\d/i.test(p) || p.toLowerCase().includes(u)) return 'Não use nome de empresa, projeto, usuário, "senha" ou ano.';
+    return '';
+  }
+  let cofre = null;
+  const lerCofre = () => cofre || (cofre = fetch('acesso.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => (j && j.data && j.salt) ? j : null).catch(() => null));
+  function telaLogin(erro, seguir) {
+    const g = $('gate');
+    g.innerHTML = `<div class="card caixa" style="max-width:380px"><h2>Entrar para publicar</h2><p class="muted small">Gravar bases no repositório exige login.</p>
+      ${erro ? '<div class="banner bad"><b>Usuário ou senha incorretos.</b></div>' : ''}
+      <form id="lForm"><div class="field"><label for="lUser">Usuário</label><input id="lUser" autocomplete="username"></div>
+      <div class="field"><label for="lPass">Senha</label><input id="lPass" type="password" autocomplete="current-password"></div>
+      <div class="row"><span class="small muted" id="lMsg"></span><span class="sp"></span><button class="btn" type="button" id="gX">Cancelar</button><button class="btn primario" type="submit" id="lGo">Entrar</button></div></form></div>`;
+    g.classList.add('on'); $(erro ? 'lPass' : 'lUser').focus(); $('gX').onclick = fecharGate;
+    $('lForm').onsubmit = async e => {
+      e.preventDefault();
+      const u = $('lUser').value.trim().toLowerCase(), p = $('lPass').value;
+      $('lGo').disabled = true; $('lMsg').textContent = 'Verificando…';
+      const acc = await unseal(await lerCofre(), u, p);
+      if (!acc) return telaLogin(true, seguir);
+      store.set(sessionStorage, VAULT_KEY, JSON.stringify(acc)); store.set(sessionStorage, SESSION_KEY, u);
+      fecharGate(); seguir();
+    };
+  }
+  function telaToken(erro, seguir) {
+    const g = $('gate');
+    g.innerHTML = `<div class="card caixa" style="max-width:460px"><h2>Conectar para publicar</h2>
+      <p class="muted small">Cole um token do GitHub com acesso ao repositório <b>${esc(PADRAO.owner)}/${esc(PADRAO.repo)}</b>
+      (Contents: leitura e gravação). Ele fica salvo só neste computador.</p>
+      ${erro ? `<div class="banner bad">${esc(erro)}</div>` : ''}
+      <form id="tForm"><div class="field"><label for="tTok">Token</label><input id="tTok" type="password" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><span class="small muted" id="tMsg"></span><span class="sp"></span><button class="btn" type="button" id="gX">Cancelar</button><button class="btn primario" type="submit" id="tGo">Conectar</button></div></form></div>`;
+    g.classList.add('on'); $('tTok').focus(); $('gX').onclick = fecharGate;
+    $('tForm').onsubmit = async e => {
+      e.preventDefault();
+      const c = { ...PADRAO, token: $('tTok').value.trim() };
+      $('tGo').disabled = true; $('tMsg').textContent = 'Testando…';
+      try { await GitHub(c).arvore(); } catch (x) { return telaToken('Não conectou: ' + x.message, seguir); }
+      store.set(localStorage, CFG_KEY, JSON.stringify(c)); store.set(sessionStorage, SESSION_KEY, 'local');
+      fecharGate(); seguir();
+    };
+  }
+  return {
+    async exigir(seguir) {
+      if (store.get(sessionStorage, SESSION_KEY) && conexao()) return seguir();
+      if (await lerCofre()) return telaLogin(false, seguir);
+      if (conexao()) { store.set(sessionStorage, SESSION_KEY, 'local'); return seguir(); }
+      telaToken('', seguir);
+    },
+    sair() { store.del(sessionStorage, SESSION_KEY); store.del(sessionStorage, VAULT_KEY); store.del(localStorage, CFG_KEY); },
+    seal, fraca, unseal, lerCofre,
+  };
+})();
+
+/* ======================== Atualizar bases ======================== */
+const modal = {
+  abrir(html) { $('mBox').innerHTML = html; $('mBg').classList.add('on'); },
+  fechar() { $('mBg').classList.remove('on'); $('mBox').innerHTML = ''; },
+};
+const tipoBase = nome => /Spool_Map/i.test(nome) ? 'Spool Map' : /Joint_Traceability|Joint_Map|MAP.*JUNTAS/i.test(nome) ? 'Mapa de juntas' : null;
+const ehDiaria = p => /^dados\/[^/]*(Spool_Map|Joint_Traceability|Joint_Map|MAP.*JUNTAS)[^/]*\.(xlsx|xlsb)$/i.test(p);
+
+function quadroResumo(r) {
+  return `<div class="kpis">
+    <div class="kpi-mini"><span>Data-base</span><b>${dataBR(r.data_base)} · S${r.semana}</b></div>
+    <div class="kpi-mini"><span>Acumulado</span><b>${nBR(r.acum_t)} t</b><span class="small muted">de ${nBR(r.escopo_t)} t (${nBR(r.acum_t / r.escopo_t * 100, 1)}%)</span></div>
+    <div class="kpi-mini"><span>Semana S${r.semana}</span><b>${nBR(r.semana_t)} t</b></div></div>
+    <details><summary>${r.alertas.length} alerta(s) das bases</summary><ul>${r.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>`;
+}
+
+function telaAtualizar() {
+  let arquivos = [], aplicado = null;
+  const conectado = () => !!(store.get(sessionStorage, SESSION_KEY) && conexao());
+  modal.abrir(`<h2 id="mTit">Atualizar bases</h2>
+    <p class="muted small">Arraste o <b>Spool Map</b> e o <b>Joint Traceability Map</b> exportados do Controltub (.xlsx ou .xlsb).
+    <b>Aplicar</b> atualiza o painel nesta tela; <b>Publicar</b> grava as bases no repositório para todos que abrirem o site.</p>
+    <div class="banner ok">Em uso: ${esc(resumoAtual.arquivos.spool_map)} · ${esc(resumoAtual.arquivos.juntas)}
+      (data-base ${dataBR(resumoAtual.data_base)})</div>
+    <label class="drop" id="dz" tabindex="0">Arraste os arquivos aqui ou clique para escolher
+      <input type="file" id="fIn" multiple accept=".xlsx,.xlsb" hidden></label>
+    <ul class="files" id="fList"></ul>
+    <div id="res"></div>
+    <div class="row">
+      <button class="btn" id="bAcesso" ${conectado() ? '' : 'hidden'} title="Gerar o acesso por senha (acesso.json)">Acesso por senha</button>
+      <button class="btn" id="bSair">Sair</button>
+      <span class="sp"></span><button class="btn" id="bFechar">Fechar</button>
+      <button class="btn" id="bAplicar" disabled>Aplicar</button><button class="btn primario" id="bPub" hidden>Publicar</button></div>`);
+  const lista = () => {
+    $('fList').innerHTML = arquivos.map(a => `<li><span class="tag ${a.tipo ? 'ok' : 'bad'}">${esc(a.tipo || 'não reconhecido')}</span>${esc(a.nome)} <span class="muted small">${nBR(a.bytes.length / 1048576, 1)} MB</span></li>`).join('');
+    const tipos = new Set(arquivos.map(a => a.tipo));
+    $('bAplicar').disabled = !(tipos.has('Spool Map') && tipos.has('Mapa de juntas'));
+  };
+  const receber = async fl => {
+    for (const f of fl) {
+      if (/^~\$/.test(f.name)) continue;
+      const a = { nome: f.name, tipo: tipoBase(f.name), bytes: new Uint8Array(await f.arrayBuffer()) };
+      arquivos = arquivos.filter(x => !(a.tipo && x.tipo === a.tipo)).concat(a);
+    }
+    aplicado = null; $('bPub').hidden = true; $('res').innerHTML = ''; lista();
+  };
+  const dz = $('dz');
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('hover'); };
+  dz.ondragleave = () => dz.classList.remove('hover');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('hover'); receber(e.dataTransfer.files); };
+  dz.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fIn').click(); } };
+  $('fIn').onchange = e => receber(e.target.files);
+  $('bFechar').onclick = () => modal.fechar();
+  $('bSair').onclick = () => { Auth.sair(); location.reload(); };
+  $('bAcesso').onclick = telaAcesso;
+  const travar = v => ['bAplicar', 'bPub', 'bFechar'].forEach(id => { $(id).disabled = v; });
+  $('bAplicar').onclick = async () => {
+    travar(true);
+    $('res').innerHTML = '<div class="banner warn">Calculando o painel com as bases novas (cerca de 1 a 2 minutos)…</div>';
+    try {
+      const usados = arquivos.filter(a => a.tipo);
+      const r = await rpc('bases', { arquivos: usados.map(a => ({ nome: a.nome, bytes: a.bytes.slice() })) });
+      resumoAtual = r; aplicado = usados;
+      $('app').contentWindow.location.reload();
+      const velho = resumoAnterior && r.data_base < resumoAnterior;
+      $('res').innerHTML = quadroResumo(r)
+        + (velho ? `<div class="banner warn">Estas bases têm data-base anterior à das bases publicadas (${dataBR(resumoAnterior)}).</div>` : '')
+        + '<div class="banner ok">Painel atualizado nesta tela. Clique em <b>Publicar</b> para gravar as bases no repositório.</div>';
+      $('bPub').hidden = false;
+    } catch (e) {
+      $('res').innerHTML = `<div class="banner bad"><b>As bases não foram aceitas.</b> ${esc(e.message)}
+        ${e.detalhe ? `<details><summary>Detalhes</summary><pre class="detalhe">${esc(e.detalhe)}</pre></details>` : ''}
+        <br>O painel continua com as bases anteriores.</div>`;
+    } finally { travar(false); }
+  };
+  $('bPub').onclick = () => Auth.exigir(async () => {
+    if (!aplicado) return;
+    $('bAcesso').hidden = false; $('bSair').hidden = false;
+    travar(true);
+    const aviso = m => { $('res').querySelector('.pubmsg')?.remove(); $('res').insertAdjacentHTML('beforeend', `<div class="banner warn pubmsg">${esc(m)}</div>`); };
+    try {
+      const gh = GitHub(conexao());
+      const novos = new Set(aplicado.map(a => 'dados/' + a.nome));
+      const remover = (await gh.arvore()).filter(p => ehDiaria(p) && !novos.has(p));
+      await gh.gravar(aplicado.map(a => ({ path: 'dados/' + a.nome, conteudo: a.bytes })), remover,
+        `Bases novas pelo site: data-base ${dataBR(resumoAtual.data_base)} (S${resumoAtual.semana})`, aviso);
+      resumoAnterior = resumoAtual.data_base;
+      $('res').querySelector('.pubmsg')?.remove();
+      $('res').insertAdjacentHTML('beforeend', '<div class="banner ok"><b>Publicado.</b> Quem abrir o site a partir de agora já vê estas bases.</div>');
+      $('bPub').hidden = true; aplicado = null;
+    } catch (e) {
+      $('res').querySelector('.pubmsg')?.remove();
+      $('res').insertAdjacentHTML('beforeend', `<div class="banner bad"><b>Não publicou:</b> ${esc(e.message)}</div>`);
+    } finally { travar(false); }
+  });
+}
+$('fab').onclick = telaAtualizar;
+
+function telaAcesso() {
+  modal.abrir(`<h2 id="mTit">Acesso por senha</h2>
+    <p class="muted small">Gera o arquivo <b>acesso.json</b> com o token desta conexão <b>criptografado</b> pela senha abaixo.
+    Publicado ao lado do index.html, qualquer computador publica bases só com usuário e senha.</p>
+    <div class="field"><label for="vU">Usuário</label><input id="vU" autocomplete="off"></div>
+    <div class="field"><label for="vP">Senha</label><input id="vP" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="vP2">Repita a senha</label><input id="vP2" type="password" autocomplete="new-password"></div>
+    <div id="vMsg"></div>
+    <div class="row"><span class="sp"></span><button class="btn" id="vX">Fechar</button><button class="btn primario" id="vGo">Gerar acesso.json</button></div>`);
+  $('vX').onclick = () => modal.fechar();
+  $('vGo').onclick = async () => {
+    const u = $('vU').value.trim().toLowerCase(), p = $('vP').value, c = conexao();
+    const erro = !c ? 'Sem conexão ativa.' : p !== $('vP2').value ? 'As senhas não conferem.' : Auth.fraca(u, p);
+    if (erro) { $('vMsg').innerHTML = `<div class="banner bad">${esc(erro)}</div>`; return; }
+    $('vGo').disabled = true;
+    const v = await Auth.seal(u, p, { owner: c.owner, repo: c.repo, branch: c.branch, token: c.token });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(v, null, 1)], { type: 'application/json' }));
+    a.download = 'acesso.json'; a.click();
+    $('vMsg').innerHTML = '<div class="banner ok"><b>acesso.json baixado.</b> Publique esse arquivo no repositório, ao lado do index.html.</div>';
+  };
+}
+
+entrar();
+</script>
+</body>
+</html>
