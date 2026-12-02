@@ -13,17 +13,40 @@ const caminho = p => p.split('/').map(encodeURIComponent).join('/');
 const API = () => `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
 const cabecalhos = accept => ({ Accept: accept, Authorization: 'Bearer ' + cfg.token, 'X-GitHub-Api-Version': '2022-11-28' });
 const porque = s => s === 401 ? 'token inválido ou expirado' : s === 403 || s === 404 ? 'o token não tem acesso ao repositório de dados' : 'HTTP ' + s;
-async function baixar(p) {
-  const r = cfg.origem ? await fetch(cfg.origem + caminho(p), { cache: 'no-store' })
-    : await fetch(`${API()}/contents/${caminho(p)}?ref=${cfg.branch}`, { cache: 'no-store', headers: cabecalhos('application/vnd.github.raw') });
-  if (!r.ok) throw new Error(`não baixou ${p} (${porque(r.status)})`);
-  return new Uint8Array(await r.arrayBuffer());
+// Conexão que cai no meio (Wi-Fi, VPN, rede instável) aparece como "Failed to fetch": tenta de novo
+// algumas vezes antes de desistir, e o erro final diz qual arquivo falhou.
+const espera = ms => new Promise(ok => setTimeout(ok, ms));
+async function buscar(url, opts, rotulo, ler) {
+  let ultimo = null;
+  for (let tentativa = 1; tentativa <= 4; tentativa++) {
+    try {
+      const r = await fetch(url, opts);
+      if (r.ok) return await ler(r);
+      if (r.status !== 429 && r.status < 500) throw Object.assign(new Error(`${rotulo} (${porque(r.status)})`), { definitivo: true });
+      ultimo = new Error(`${rotulo} (${porque(r.status)})`);
+    } catch (e) {
+      if (e.definitivo) throw e;
+      ultimo = new Error(`${rotulo} (falha de conexão: ${e.message})`);
+    }
+    if (tentativa < 4) await espera(1500 * tentativa);
+  }
+  throw ultimo;
 }
-async function listar() {
-  const r = cfg.origem ? await fetch(cfg.origem + '__arvore.json', { cache: 'no-store' })
-    : await fetch(`${API()}/git/trees/${cfg.branch}?recursive=1`, { cache: 'no-store', headers: cabecalhos('application/vnd.github+json') });
-  if (!r.ok) throw new Error(`não leu a lista de arquivos do repositório (${porque(r.status)})`);
-  return (await r.json()).tree.filter(t => t.type === 'blob').map(t => t.path);
+function baixar(p) {
+  const url = cfg.origem ? cfg.origem + caminho(p) : `${API()}/contents/${caminho(p)}?ref=${cfg.branch}`;
+  const opts = cfg.origem ? { cache: 'no-store' } : { cache: 'no-store', headers: cabecalhos('application/vnd.github.raw') };
+  return buscar(url, opts, `não baixou ${p}`, async r => new Uint8Array(await r.arrayBuffer()));
+}
+function listar() {
+  const url = cfg.origem ? cfg.origem + '__arvore.json' : `${API()}/git/trees/${cfg.branch}?recursive=1`;
+  const opts = cfg.origem ? { cache: 'no-store' } : { cache: 'no-store', headers: cabecalhos('application/vnd.github+json') };
+  return buscar(url, opts, 'não leu a lista de arquivos do repositório',
+    async r => (await r.json()).tree.filter(t => t.type === 'blob').map(t => t.path));
+}
+// No máximo n downloads ao mesmo tempo (13 de uma vez, com bases de 10 MB, derrubava conexões fracas).
+async function emLotes(itens, n, fn) {
+  const fila = itens.slice();
+  await Promise.all(Array.from({ length: Math.min(n, fila.length) }, async () => { while (fila.length) await fn(fila.shift()); }));
 }
 const ehCodigo = p => p === 'app.py' || /^painel_p85\/[^/]+\.py$/.test(p) || p.startsWith('assets/') || p === 'comentarios.json';
 const ehBase = p => /^dados\/[^/]+\.(xlsx|xlsb)$/i.test(p) && !/(^|\/)~\$/.test(p);
@@ -118,12 +141,13 @@ async function iniciar(c) {
   // /cache fica no IndexedDB do navegador: guarda o cálculo das bases entre uma visita e outra.
   try { FS.mount(FS.filesystems.IDBFS, {}, '/cache'); await sincronizar(true); } catch (e) {}
   const codigo = arvore.filter(ehCodigo), bases = arvore.filter(ehBase);
-  await Promise.all(codigo.concat(bases).map(async p => {
+  const todos = codigo.concat(bases);
+  await emLotes(todos, 4, async p => {
     const dado = await baixar(p);
     const destino = p.startsWith('dados/') ? '/dados/' + p.slice(6) : '/p85/' + p;
     try { FS.mkdirTree(destino.split('/').slice(0, -1).join('/')); } catch (e) {}
     FS.writeFile(destino, dado);
-  }));
+  });
   aviso('Calculando o painel com as bases (cerca de 1 a 2 minutos)…');
   py.runPython(PY);
   const r = JSON.parse(py.globals.get('carregar_app')(cfg.prefixo));
